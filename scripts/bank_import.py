@@ -39,6 +39,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RULES = json.loads((ROOT / 'scripts' / 'bank_rules.json').read_text(encoding='utf-8'))
 DB = 'gastos-casa'
 
+MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 REVIEW_COLS = ['incluir', 'tipo', 'fecha', 'importe', 'categoria', 'miembro', 'devuelto', 'nota', 'concepto_banco', 'aviso', 'id']
 TIPOS = {'gasto', 'aportacion', 'ingreso', 'retirada', 'ignorar'}  # retirada = dinero personal que sale de la cuenta común
 
@@ -225,7 +226,8 @@ def load_family_rules(target):
     """Reglas propias de la familia (nombres, nóminas, planes de ahorro…), guardadas en D1 y no en el repositorio.
     Formato: [{"match": "texto", "tipo": "aportacion|retirada|gasto|ingreso|ignorar", "miembro": "id",
                "categoria": "id", "nota": "...", "devuelto": "si", "revisar": true,
-               "base": 154.00, "resto_categoria": "agua", "resto_nota": "..."}]   ← divide recibos en parte fija + resto"""
+               "base": 154.00, "resto_categoria": "agua", "resto_nota": "...",   ← divide recibos en parte fija + resto
+               "mes_siguiente_desde": 25}]   ← lo ingresado a partir de ese día cuenta para el mes siguiente"""
     rows = d1_query("SELECT value FROM settings WHERE key = 'import_rules'", target)
     return json.loads(rows[0]['value']) if rows else []
 
@@ -254,6 +256,13 @@ def apply_family_rules(rows, rules):
             r['nota'] = rule['nota']
         if rule.get('revisar'):
             r.update(incluir='no', aviso=f"revisar: {rule.get('nota') or rule['match']}")
+        # ingresos hechos a final de mes que corresponden al mes siguiente (p. ej. aportación del 27/11 = diciembre)
+        desde = rule.get('mes_siguiente_desde')
+        d = parse_date(r['fecha'])
+        if desde and d and d.day >= int(desde):
+            nxt = (d.replace(day=1) + dt.timedelta(days=32)).replace(day=1)
+            r['nota'] = f"{r['nota']} · {MESES[nxt.month - 1]} (ingresada el {d.strftime('%d/%m')})"
+            r['fecha'] = nxt.isoformat()
         # recibo con una parte fija y otra variable (p. ej. comunidad + agua): se divide en dos gastos
         base = rule.get('base')
         if base and float(r['importe']) > float(base) + 0.5:

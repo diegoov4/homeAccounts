@@ -70,6 +70,13 @@ class Parsing(unittest.TestCase):
         self.assertEqual([(r['categoria'], r['importe']) for r in rows], [('comunidad', '154.00'), ('comunidad', '154.00'), ('agua', '31.17')])
         self.assertEqual(rows[2]['id'], rows[0]['id'] + 'agua')
 
+    def test_next_month_rule(self):
+        rows = b.prepare_rows([{'date': dt.date(2026, 11, 27), 'amount': 1000, 'concept': 'Transferencia De Riano Guijarro Begona'},
+                               {'date': dt.date(2026, 11, 2), 'amount': 1042, 'concept': 'Transferencia De Riano Guijarro Begona'}], 'comun', '', [], [])
+        b.apply_family_rules(rows, [{'match': 'riano guijarro begona', 'tipo': 'aportacion', 'miembro': 'begona', 'nota': 'Aportación', 'mes_siguiente_desde': 25}])
+        self.assertEqual([r['fecha'] for r in rows], ['2026-12-01', '2026-11-02'])
+        self.assertIn('ingresada el 27/11', rows[0]['nota'])
+
     def test_cross_file_duplicates(self):
         rows = b.prepare_rows([{'date': dt.date(2026, 10, 2), 'amount': 1200, 'concept': 'TRANSFERENCIA DE MAMA'}],
                               'comun', '', [], [{'id': 'mama', 'name': 'Mamá'}])
