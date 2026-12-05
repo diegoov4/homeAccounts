@@ -320,6 +320,7 @@
     {
       "category": "transporte",
       "match": [
+        "ubecar",
         "gasolinera",
         "repsol",
         "cepsa",
